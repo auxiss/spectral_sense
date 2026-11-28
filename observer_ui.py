@@ -187,7 +187,7 @@ class ObserverUI(QMainWindow):
         """Set the controls without emitting signals."""
 
         controls = (self.gain_slider, self.threshold_spin, self.target_spin,
-                    self.mode_combo, self.source_combo)
+                    self.mode_combo)
         blocked = [c.blockSignals(True) for c in controls]
 
         try:
@@ -196,13 +196,13 @@ class ObserverUI(QMainWindow):
             self.threshold_spin.setValue(float(threshold))
             self.target_spin.setValue(int(target_samples))
             self.mode_combo.setCurrentText(mode.capitalize())
-            self.source_combo.setCurrentText(source.capitalize())
         finally:
             for control, was_blocked in zip(controls, blocked):
                 control.blockSignals(was_blocked)
 
         self._target = int(target_samples)
         self._live = source == "live"
+        self.source_label.setText("Live" if self._live else "Disk")
         self._apply_source_visuals()
         self._update_enabled()
 
@@ -609,8 +609,7 @@ class ObserverUI(QMainWindow):
         # --- top block: source, mode, target, gain, threshold, start/stop
         top = QGridLayout()
 
-        self.source_combo = QComboBox()
-        self.source_combo.addItems(["Live", "Disk"])
+        self.source_label = QLabel("Live")
 
         self.mode_combo = QComboBox()
         self.mode_combo.addItems(["Manual", "Auto"])
@@ -633,7 +632,9 @@ class ObserverUI(QMainWindow):
         self.threshold_spin.setValue(6.0)
 
         self.start_button = QPushButton("Start")
+        self.start_button.setObjectName("startButton")
         self.stop_button = QPushButton("Stop")
+        self.stop_button.setObjectName("stopButton")
 
         gain_widget = QWidget()
         gain_layout = QHBoxLayout(gain_widget)
@@ -648,7 +649,7 @@ class ObserverUI(QMainWindow):
         buttons_layout.addWidget(self.stop_button)
 
         top.addWidget(QLabel("Source:"), 0, 0)
-        top.addWidget(self.source_combo, 0, 1)
+        top.addWidget(self.source_label, 0, 1)
         top.addWidget(QLabel("Mode:"), 0, 2)
         top.addWidget(self.mode_combo, 0, 3)
         top.addWidget(QLabel("Target:"), 0, 4)
@@ -889,6 +890,26 @@ class ObserverUI(QMainWindow):
                 color: {TEXT_COLOR};
             }}
 
+            QPushButton#startButton {{
+                background-color: #228B22;
+                color: #FFFFFF;
+            }}
+
+            QPushButton#stopButton {{
+                background-color: #C62828;
+                color: #FFFFFF;
+            }}
+
+            QPushButton#startButton:disabled {{
+                background-color: #145214;
+                color: #9A9A9A;
+            }}
+
+            QPushButton#stopButton:disabled {{
+                background-color: #661717;
+                color: #9A9A9A;
+            }}
+
             QComboBox QAbstractItemView {{
                 background-color: {PANEL_COLOR};
                 color: {TEXT_COLOR};
@@ -926,10 +947,9 @@ class ObserverUI(QMainWindow):
     # ==================================================================
 
     def _connect_internal_signals(self):
-        self.source_combo.currentTextChanged.connect(self._on_source_changed)
         self.mode_combo.currentTextChanged.connect(self._on_mode_changed)
 
-        self.start_button.clicked.connect(self.start_requested.emit)
+        self.start_button.clicked.connect(self._on_start_clicked)
         self.stop_button.clicked.connect(self.stop_requested.emit)
 
         self.target_spin.valueChanged.connect(self._on_target_changed)
@@ -970,11 +990,10 @@ class ObserverUI(QMainWindow):
         auto = self.mode_combo.currentText() == "Auto"
         locked = running and auto
 
-        self.source_combo.setEnabled(not running)
-        self.mode_combo.setEnabled(live and not running)
+        self.mode_combo.setEnabled(not (live and running))
         self.target_spin.setEnabled(live and auto and not running)
 
-        self.start_button.setEnabled(live and not running)
+        self.start_button.setEnabled(not running)
         self.stop_button.setEnabled(running)            # Stop is always available while running
 
         self.gain_slider.setEnabled(live and not locked)
@@ -991,12 +1010,22 @@ class ObserverUI(QMainWindow):
     # Control handlers
     # ==================================================================
 
-    def _on_source_changed(self, text):
-        self._live = text.lower() == "live"
+    def _set_source(self, source):
+        live = source == "live"
+        if live == self._live:
+            return
+
+        self._live = live
+        self.source_label.setText("Live" if live else "Disk")
         self._apply_source_visuals()
         self.clear_plots()
         self._update_enabled()
-        self.source_changed.emit(text.lower())
+        self.source_changed.emit(source)
+
+    def _on_start_clicked(self):
+        """Starting the observer always returns to live acquisition."""
+        self._set_source("live")
+        self.start_requested.emit()
 
     def _on_mode_changed(self, text):
         self._update_enabled()
@@ -1419,13 +1448,13 @@ class ObserverUI(QMainWindow):
 
         capture_file = str(item.data(Qt.UserRole))
 
+        # Opening a recording always leaves live acquisition and selects disk mode.
         if self._live:
-            if self._running:
-                return                      # the plots are showing the live feed: stop first
+            self._set_source("disk")
+        if self._running:
+            self.stop_requested.emit()
 
-            self.source_combo.setCurrentText("Disk")     # idle: switch to disk mode, then load
-            self._select_capture(capture_file)
-
+        self._select_capture(capture_file)
         self.capture_selected.emit(self._selected_id, capture_file)
 
     def _select_capture(self, capture_file):

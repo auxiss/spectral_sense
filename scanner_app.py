@@ -17,8 +17,8 @@ class ScannerApplication(QObject):
         self.ui.set_frequency_ranges(ranges)
 
         self.sample_rate = 2.4e6
-        self.min_freq = 60e6
-        self.max_freq = 150e6
+        self.min_freq = 140e6
+        self.max_freq = 165e6
         self.smothnes = 100
         self.gain = 20
         self.threshold = 6

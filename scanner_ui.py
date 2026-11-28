@@ -728,7 +728,9 @@ class ScannerUI(QMainWindow):
         controls_layout = QVBoxLayout(self.controls_group)
 
         self.start_button = QPushButton("Start")
+        self.start_button.setObjectName("startButton")
         self.stop_button = QPushButton("Stop")
+        self.stop_button.setObjectName("stopButton")
         self.single_shot_button = QPushButton("Single Shot")
 
         controls_layout.addWidget(self.start_button)
@@ -907,6 +909,26 @@ class ScannerUI(QMainWindow):
                 color: {TEXT_COLOR};
                 border: 1px solid {BORDER_COLOR};
                 padding: 2px;
+            }}
+
+            QPushButton#startButton {{
+                background-color: #228B22;
+                color: #FFFFFF;
+            }}
+
+            QPushButton#stopButton {{
+                background-color: #C62828;
+                color: #FFFFFF;
+            }}
+
+            QPushButton#startButton:disabled {{
+                background-color: #145214;
+                color: #9A9A9A;
+            }}
+
+            QPushButton#stopButton:disabled {{
+                background-color: #661717;
+                color: #9A9A9A;
             }}
 
             QComboBox QAbstractItemView {{

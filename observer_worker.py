@@ -570,7 +570,7 @@ class ObserverWorker(QObject):
                     break
                 v.chunk_process_ms = (time.perf_counter() - v.chunk_started) * 1000.0
 
-                print(
+                '''print(
                     "CHUNK DIAG: "
                     f"process_ms={v.chunk_process_ms:.3f} "
                     f"queue_before={v.queue_depth_before}/{QUEUE_CHUNKS} "
@@ -586,7 +586,7 @@ class ObserverWorker(QObject):
                     )
                     + "}",
                     flush=True,
-                )
+                )'''
                 v.chunk_started = None
 
             if reader.error is not None:
@@ -764,7 +764,7 @@ class ObserverWorker(QObject):
             f"{name}={elapsed:.3f}"
             for name, elapsed in v.stage_ms.items()
         )
-        print(
+        '''print(
             "BURST RESET: "
             f"reason={reason} channel={v.ch.id} "
             f"measured_before={measured_before} "
@@ -776,7 +776,7 @@ class ObserverWorker(QObject):
             f" stages_ms={{{stages_text}}}"
             f"{detail_text}",
             flush=True,
-        )
+        )'''
 
     def _add_to_burst(self, v, channel_iq, active):
         """Append to the burst. Returns True when this channel reached its target."""
