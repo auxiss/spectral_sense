@@ -75,6 +75,7 @@ class ObserverApplication(QObject):
         ui.disk_position_changed.connect(self._show_disk)
 
         ui.audio_window_requested.connect(self._show_audio_window)
+        ui.observer_stats_requested.connect(self.ui.show_observer_stats)
         # ui.text_window_requested: placeholder, decoded text comes later
 
         # ------------------------------------------------------------
@@ -179,6 +180,7 @@ class ObserverApplication(QObject):
         self.worker.channels_changed.connect(self.refresh_channels)
         self.worker.capture_saved.connect(self._capture_saved)
         self.worker.progress.connect(self._progress)
+        self.worker.observer_stats.connect(self.ui.add_observer_stat)
 
         self.worker.finished.connect(self._cleanup_worker)
         self.worker.stopped.connect(self._cleanup_worker)

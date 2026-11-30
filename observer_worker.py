@@ -278,6 +278,7 @@ class ObserverWorker(QObject):
     activity_changed = pyqtSignal(int, bool)         # id, transmitting
     capture_saved = pyqtSignal(int, str)             # id, wav path
     progress = pyqtSignal(object)                    # {channel_id: samples saved this run}
+    observer_stats = pyqtSignal(object)               # chunk diagnostics and burst resets
 
     finished = pyqtSignal()
     stopped = pyqtSignal()
@@ -566,28 +567,27 @@ class ObserverWorker(QObject):
                     "burst_append": 0.0,
                     "demod": 0.0,
                 }
-                if self._process_chunk(chunk, v, hop):
-                    break
+                should_end = self._process_chunk(chunk, v, hop)
                 v.chunk_process_ms = (time.perf_counter() - v.chunk_started) * 1000.0
-
-                '''print(
-                    "CHUNK DIAG: "
-                    f"process_ms={v.chunk_process_ms:.3f} "
-                    f"queue_before={v.queue_depth_before}/{QUEUE_CHUNKS} "
-                    f"queue_after={v.queue_depth_after}/{QUEUE_CHUNKS} "
-                    f"active={v.last_active} "
-                    f"snr_db="
-                    + ("none" if v.last_snr_db is None else f"{v.last_snr_db:.2f}")
-                    + f" measured={v.measured}"
-                    + " stages_ms={"
-                    + " ".join(
-                        f"{name}={elapsed:.3f}"
-                        for name, elapsed in v.stage_ms.items()
-                    )
-                    + "}",
-                    flush=True,
-                )'''
+                self.observer_stats.emit({
+                    "type": "chunk",
+                    "timestamp": datetime.now().astimezone().isoformat(timespec="milliseconds"),
+                    "channel_id": v.ch.id,
+                    "chunk_samples": int(chunk.size),
+                    "sample_rate_hz": self.sample_rate,
+                    "realtime_budget_ms": chunk.size / self.sample_rate * 1000.0,
+                    "process_ms": v.chunk_process_ms,
+                    "queue_before": v.queue_depth_before,
+                    "queue_after": v.queue_depth_after,
+                    "queue_capacity": QUEUE_CHUNKS,
+                    "active": v.last_active,
+                    "snr_db": v.last_snr_db,
+                    "measured": v.measured,
+                    "stages_ms": dict(v.stage_ms),
+                })
                 v.chunk_started = None
+                if should_end:
+                    break
 
             if reader.error is not None:
                 raise reader.error
@@ -758,25 +758,22 @@ class ObserverWorker(QObject):
             self.activity_changed.emit(v.ch.id, False)
         v.stage_ms["burst_state_reset"] = (time.perf_counter() - started) * 1000.0
 
-        snr_text = "none" if v.last_snr_db is None else f"{v.last_snr_db:.2f}"
-        detail_text = f" {detail}" if detail else ""
-        stages_text = " ".join(
-            f"{name}={elapsed:.3f}"
-            for name, elapsed in v.stage_ms.items()
-        )
-        '''print(
-            "BURST RESET: "
-            f"reason={reason} channel={v.ch.id} "
-            f"measured_before={measured_before} "
-            f"active_signal={v.last_active} snr_db={snr_text} "
-            f"activity_changed_false={measured_before} "
-            f"burst_len={burst_len_before} inactive_s={inactive_s_before:.3f} "
-            f"process_ms={v.chunk_process_ms:.3f} "
-            f"queue_depth={v.queue_depth_after}/{QUEUE_CHUNKS}"
-            f" stages_ms={{{stages_text}}}"
-            f"{detail_text}",
-            flush=True,
-        )'''
+        self.observer_stats.emit({
+            "type": "burst_reset",
+            "timestamp": datetime.now().astimezone().isoformat(timespec="milliseconds"),
+            "reason": reason,
+            "channel_id": v.ch.id,
+            "measured": measured_before,
+            "active": v.last_active,
+            "snr_db": v.last_snr_db,
+            "burst_samples": burst_len_before,
+            "inactive_s": inactive_s_before,
+            "process_ms": v.chunk_process_ms,
+            "queue_after": v.queue_depth_after,
+            "queue_capacity": QUEUE_CHUNKS,
+            "detail": detail,
+            "stages_ms": dict(v.stage_ms),
+        })
 
     def _add_to_burst(self, v, channel_iq, active):
         """Append to the burst. Returns True when this channel reached its target."""

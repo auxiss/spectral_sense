@@ -35,6 +35,7 @@ from PyQt5.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
+    QDialog,
     QFormLayout,
     QGridLayout,
     QGroupBox,
@@ -47,6 +48,7 @@ from PyQt5.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QPlainTextEdit,
     QShortcut,
     QSizePolicy,
     QSlider,
@@ -142,6 +144,7 @@ class ObserverUI(QMainWindow):
 
     audio_window_requested = pyqtSignal()          # View > Audio playback
     text_window_requested = pyqtSignal()           # View > Text output (placeholder, nothing listens yet)
+    observer_stats_requested = pyqtSignal()        # View > Observer Stats
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -169,6 +172,11 @@ class ObserverUI(QMainWindow):
         self._loading = False             # edit area is being filled by the program
         self._edit_touched = False        # the user changed something in the edit area
         self._geometry_touched = False    # ... centre or bandwidth in particular
+        self._burst_reset_history = []
+        self._observer_stats_window = None
+        self._observer_stats_fields = {}
+        self._observer_stats_log = None
+        self._latest_observer_chunk_stat = None
 
         self._build_ui()
         self._build_menus()
@@ -454,12 +462,139 @@ class ObserverUI(QMainWindow):
 
         audio_action = QAction("Audio playback", self)
         text_action = QAction("Text output", self)
+        observer_stats_action = QAction("Observer Stats", self)
 
         audio_action.triggered.connect(self.audio_window_requested.emit)
         text_action.triggered.connect(self.text_window_requested.emit)   # later: decoded text window
+        observer_stats_action.triggered.connect(self.observer_stats_requested.emit)
 
         view_menu.addAction(audio_action)
         view_menu.addAction(text_action)
+        view_menu.addAction(observer_stats_action)
+
+    def add_observer_stat(self, stat):
+        """Update current chunk metrics or append a burst-reset log entry."""
+        if stat["type"] == "chunk":
+            self._latest_observer_chunk_stat = stat
+            self._update_observer_chunk_stats(stat)
+            return
+
+        line = self._format_burst_reset(stat)
+        self._burst_reset_history.append(line)
+        if len(self._burst_reset_history) > 2000:
+            del self._burst_reset_history[:-2000]
+
+        if self._observer_stats_log is not None:
+            self._observer_stats_log.appendPlainText(line)
+
+    def show_observer_stats(self):
+        if self._observer_stats_window is None:
+            self._observer_stats_window = QDialog(self)
+            self._observer_stats_window.setStyleSheet(self.styleSheet())
+            self._observer_stats_window.setWindowTitle("Observer Stats")
+            self._observer_stats_window.resize(900, 650)
+            window_layout = QVBoxLayout(self._observer_stats_window)
+
+            chunk_group = QGroupBox("Latest chunk diagnostics")
+            chunk_layout = QFormLayout(chunk_group)
+            for key, title in (
+                ("timestamp", "Updated"),
+                ("channel", "Channel"),
+                ("chunk", "Chunk size"),
+                ("sample_rate", "Sample rate"),
+                ("budget", "Real-time budget"),
+                ("process", "Processing time"),
+                ("load", "Budget used"),
+                ("margin", "Budget margin"),
+                ("queue", "Queue depth"),
+                ("activity", "Activity / SNR"),
+                ("stages", "Per-stage time (ms)"),
+            ):
+                value = QLabel("Waiting for chunk diagnostics")
+                value.setWordWrap(True)
+                self._observer_stats_fields[key] = value
+                chunk_layout.addRow(f"{title}:", value)
+            window_layout.addWidget(chunk_group)
+
+            reset_group = QGroupBox("Burst reset log")
+            reset_layout = QVBoxLayout(reset_group)
+            self._observer_stats_log = QPlainTextEdit()
+            self._observer_stats_log.setReadOnly(True)
+            self._observer_stats_log.setMaximumBlockCount(2000)
+            self._observer_stats_log.setPlaceholderText(
+                "Burst reset events will appear here."
+            )
+            reset_layout.addWidget(self._observer_stats_log)
+            window_layout.addWidget(reset_group, stretch=1)
+
+            for line in self._burst_reset_history:
+                self._observer_stats_log.appendPlainText(line)
+            if self._latest_observer_chunk_stat is not None:
+                self._update_observer_chunk_stats(self._latest_observer_chunk_stat)
+
+        self._observer_stats_window.show()
+        self._observer_stats_window.raise_()
+        self._observer_stats_window.activateWindow()
+
+    def _update_observer_chunk_stats(self, stat):
+        fields = self._observer_stats_fields
+        if not fields:
+            return
+
+        budget_ms = stat["realtime_budget_ms"]
+        process_ms = stat["process_ms"]
+        budget_used = process_ms / budget_ms if budget_ms > 0 else 0.0
+        margin_ms = budget_ms - process_ms
+        snr = "none" if stat["snr_db"] is None else f'{stat["snr_db"]:.2f}'
+        stages = "\n".join(
+            f"{name}: {elapsed:.3f}"
+            for name, elapsed in stat["stages_ms"].items()
+        )
+
+        values = {
+            "timestamp": stat["timestamp"],
+            "channel": str(stat["channel_id"]),
+            "chunk": f'{stat["chunk_samples"]:,} samples',
+            "sample_rate": f'{stat["sample_rate_hz"]:,.0f} Hz',
+            "budget": f"{budget_ms:.3f} ms",
+            "process": f"{process_ms:.3f} ms",
+            "load": f"{budget_used:.1%}",
+            "margin": (
+                f"{margin_ms:.3f} ms headroom"
+                if margin_ms >= 0 else f"{-margin_ms:.3f} ms over budget"
+            ),
+            "queue": (
+                f'{stat["queue_before"]} -> {stat["queue_after"]} '
+                f'of {stat["queue_capacity"]}'
+            ),
+            "activity": (
+                f'{"Active" if stat["active"] else "Inactive"}; '
+                f"SNR {snr} dB; measured {stat['measured']}"
+            ),
+            "stages": stages,
+        }
+        for key, value in values.items():
+            fields[key].setText(value)
+
+    @staticmethod
+    def _format_burst_reset(stat):
+        timestamp = stat["timestamp"]
+        channel = stat["channel_id"]
+        snr = "none" if stat["snr_db"] is None else f'{stat["snr_db"]:.2f}'
+        stages = " ".join(
+            f"{name}={elapsed:.3f}"
+            for name, elapsed in stat["stages_ms"].items()
+        )
+        detail = f' {stat["detail"]}' if stat["detail"] else ""
+        return (
+            f'{timestamp} BURST RESET reason={stat["reason"]} channel={channel} '
+            f'measured={stat["measured"]} active={stat["active"]} snr_db={snr} '
+            f'burst_samples={stat["burst_samples"]} '
+            f'inactive_s={stat["inactive_s"]:.3f} '
+            f'process_ms={stat["process_ms"]:.3f} '
+            f'queue={stat["queue_after"]}/{stat["queue_capacity"]} '
+            f'stages_ms={{{stages}}}{detail}'
+        )
 
     # ---------------- left half: plots ----------------
 
@@ -839,6 +974,10 @@ class ObserverUI(QMainWindow):
                 background-color: {WINDOW_BACKGROUND_COLOR};
             }}
 
+            QDialog {{
+                background-color: {WINDOW_BACKGROUND_COLOR};
+            }}
+
             QMenuBar, QMenu {{
                 background-color: {PANEL_COLOR};
                 color: {TEXT_COLOR};
@@ -866,7 +1005,7 @@ class ObserverUI(QMainWindow):
             }}
 
             QPushButton, QComboBox, QSpinBox, QDoubleSpinBox,
-            QLineEdit, QListWidget, QTableWidget {{
+            QLineEdit, QListWidget, QTableWidget, QPlainTextEdit {{
                 background-color: {PANEL_COLOR};
                 color: {TEXT_COLOR};
                 border: 1px solid {BORDER_COLOR};
