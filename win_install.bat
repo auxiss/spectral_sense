@@ -1,7 +1,10 @@
 @echo off
 cd /d "%~dp0"
 
-py -3.12 -m venv venv
+where python >nul 2>&1
+if errorlevel 1 goto missing_python
+
+python -m venv venv
 if errorlevel 1 goto failed
 
 venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -18,6 +21,10 @@ pause
 exit /b 0
 
 :failed
-echo Installation failed. Make sure Python 3.12 and the "py" launcher are installed.
+echo Installation failed.
 pause
 exit /b 1
+
+:missing_python
+echo Python was not found on PATH. Install Python 3.12 and enable "Add Python to PATH".
+goto failed
