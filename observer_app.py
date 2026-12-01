@@ -176,6 +176,7 @@ class ObserverApplication(QObject):
         self.worker.features_ready.connect(self.ui.set_features)
         self.worker.channel_changed.connect(self.ui.set_current_channel)
         self.worker.channel_geometry.connect(self._channel_geometry)
+        self.worker.channel_ids_merged.connect(self.ui.remap_channel_id)
         self.worker.activity_changed.connect(self.ui.set_channel_active)
         self.worker.channels_changed.connect(self.refresh_channels)
         self.worker.capture_saved.connect(self._capture_saved)
@@ -314,10 +315,17 @@ class ObserverApplication(QObject):
 
     @pyqtSlot(int, object)
     def _channel_edit_saved(self, channel_id, data):
+        if self.worker is not None:
+            print("Cannot edit channels while the observer is running.")
+            return
+
         try:
             if data["start"] is not None:
                 # Range edited by the user: trusted overwrite (may merge with an overlapping channel).
+                ids_before = set(self.manager.channels)
                 channel = self.manager.refine_channel(channel_id, data["start"], data["end"])
+                for removed_id in ids_before - set(self.manager.channels):
+                    self.ui.remap_channel_id(removed_id, channel.id)
             else:
                 channel = self.manager.channels[channel_id]       # range untouched: keep the worker's
 
@@ -343,6 +351,10 @@ class ObserverApplication(QObject):
 
     @pyqtSlot(int)
     def _channel_delete_requested(self, channel_id):
+        if self.worker is not None:
+            print("Cannot delete channels while the observer is running.")
+            return
+
         # Recordings stay on disk (ChannelManager default).
         self.manager.delete_channel(channel_id)
         self._disk = None
@@ -350,6 +362,10 @@ class ObserverApplication(QObject):
 
     @pyqtSlot(object)
     def _channels_delete_requested(self, channel_ids):
+        if self.worker is not None:
+            print("Cannot delete channels while the observer is running.")
+            return
+
         # Several rows selected in the list. Recordings stay on disk.
         for channel_id in channel_ids:
             self.manager.delete_channel(channel_id)
@@ -426,6 +442,10 @@ class ObserverApplication(QObject):
 
     @pyqtSlot(int, str)
     def _capture_delete_requested(self, channel_id, capture_file):
+        if self.worker is not None:
+            print("Cannot delete recordings while the observer is running.")
+            return
+
         self._disk = None
         self.ui.clear_plots()
 

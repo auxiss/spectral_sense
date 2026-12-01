@@ -69,7 +69,7 @@ MIN_HINT_BANDWIDTH_HZ = 1e3        # guard against a zero-width channel; stored 
 # --- activity detection ------------------------------------------------
 ACTIVITY_FFT = 2048
 ACTIVITY_AVERAGES = 8
-HANG_TIME_S = 0.4                  # quiet this long = the burst has ended
+HANG_TIME_S = 0.6                  # quiet this long = the burst has ended
 
 # --- centre / bandwidth measurement -----------------------------------
 MEASURE_FFT = 8192                 # 293 Hz bins at 2.4 MS/s
@@ -274,6 +274,7 @@ class ObserverWorker(QObject):
                                                      # + gain_db, bandwidth, center, active
     channel_changed = pyqtSignal(int)                # channel now being observed
     channel_geometry = pyqtSignal(int, float, float) # id, start_hz, end_hz (marker on wideband plot)
+    channel_ids_merged = pyqtSignal(int, int)         # removed id, surviving id
     channels_changed = pyqtSignal()                  # manager changed (refine / merge): reload list
     activity_changed = pyqtSignal(int, bool)         # id, transmitting
     capture_saved = pyqtSignal(int, str)             # id, wav path
@@ -839,22 +840,23 @@ class ObserverWorker(QObject):
     def _refine(self, channel, center, bandwidth):
         """Store the measured values. A merge can change the channel's id."""
 
-        old_id = channel.id
-        survivor = self.manager.refine_channel_by_center(old_id, center, bandwidth)
+        ids_before = set(self.manager.channels)
+        survivor = self.manager.refine_channel_by_center(channel.id, center, bandwidth)
+        new_id = survivor.id
 
-        if survivor.id != old_id:
-            new_id = survivor.id
-
-            if old_id in self._record_ids:
-                self._record_ids = (self._record_ids - {old_id}) | {new_id}
-            if old_id in self._demod_ids:
-                self._demod_ids = (self._demod_ids - {old_id}) | {new_id}
-            if self._manual_id == old_id:
+        for removed_id in sorted(ids_before - set(self.manager.channels)):
+            if removed_id in self._record_ids:
+                self._record_ids = (self._record_ids - {removed_id}) | {new_id}
+            if removed_id in self._demod_ids:
+                self._demod_ids = (self._demod_ids - {removed_id}) | {new_id}
+            if self._manual_id == removed_id:
                 self._manual_id = new_id
-            if old_id in self._collected:
+            if removed_id in self._collected:
                 self._collected[new_id] = (
-                    self._collected.get(new_id, 0) + self._collected.pop(old_id)
+                    self._collected.get(new_id, 0) + self._collected.pop(removed_id)
                 )
+
+            self.channel_ids_merged.emit(removed_id, new_id)
 
         self.channels_changed.emit()
         return survivor

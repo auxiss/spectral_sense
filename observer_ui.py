@@ -239,6 +239,8 @@ class ObserverUI(QMainWindow):
         (only those can be switched to demod).
         """
 
+        previous_demod_ids = self._demod_ids.copy()
+        previous_record_ids = self._record_ids.copy()
         self._channels = list(channels)
         ids = {c.id for c in self._channels}
 
@@ -259,9 +261,42 @@ class ObserverUI(QMainWindow):
         self._update_filter_choices()
         self._apply_filter()
 
+        if self._demod_ids != previous_demod_ids:
+            self.demod_ids_changed.emit(set(self._demod_ids))
+        if self._record_ids != previous_record_ids:
+            self.record_ids_changed.emit(set(self._record_ids))
+
         # Follow the worker's refinements, but never overwrite what is being typed.
         if self._edit_id is not None and not self._edit_touched:
             self._load_edit(self._edit_id)
+
+    def remap_channel_id(self, old_id, new_id):
+        """Keep UI selections aligned when the worker merges two channels."""
+        if old_id == new_id:
+            return
+
+        demod_changed = old_id in self._demod_ids
+        record_changed = old_id in self._record_ids
+        if demod_changed:
+            self._demod_ids.discard(old_id)
+            self._demod_ids.add(new_id)
+        if record_changed:
+            self._record_ids.discard(old_id)
+            self._record_ids.add(new_id)
+        if old_id in self._active_ids:
+            self._active_ids.discard(old_id)
+            self._active_ids.add(new_id)
+        if self._selected_id == old_id:
+            self._selected_id = new_id
+        if self._current_id == old_id:
+            self._current_id = new_id
+        if self._edit_id == old_id:
+            self._edit_id = new_id
+
+        if demod_changed:
+            self.demod_ids_changed.emit(set(self._demod_ids))
+        if record_changed:
+            self.record_ids_changed.emit(set(self._record_ids))
 
     def set_current_channel(self, channel_id):
         """Channel the SDR is tuned to right now."""
@@ -1161,6 +1196,10 @@ class ObserverUI(QMainWindow):
         self.edit_group.setEnabled(not locked)
         self.captures_group.setEnabled(not locked)
         self.channels_group.setEnabled(not locked)
+        self.save_button.setEnabled(not running)
+        self.delete_button.setEnabled(not running)
+        self.delete_capture_button.setEnabled(not running)
+        self._update_delete_button()
 
     def _apply_source_visuals(self):
         self.disk_widget.setVisible(not self._live)
@@ -1489,12 +1528,15 @@ class ObserverUI(QMainWindow):
     def _update_delete_button(self):
         count = len(self._selected_row_ids())
 
-        self.delete_selected_button.setEnabled(count > 0)
+        self.delete_selected_button.setEnabled(count > 0 and not self._running)
         self.delete_selected_button.setText(
             f"Delete selected ({count})" if count else "Delete selected"
         )
 
     def _on_delete_selected_clicked(self):
+        if self._running:
+            return
+
         ids = self._selected_row_ids()
 
         if not ids:
@@ -1560,7 +1602,7 @@ class ObserverUI(QMainWindow):
         self.info_edit.clear()
 
     def _on_save_clicked(self):
-        if self._edit_id is None:
+        if self._running or self._edit_id is None:
             return
 
         center = self._to_hz(self.center_spin.value(), self.center_unit.currentText())
@@ -1585,7 +1627,7 @@ class ObserverUI(QMainWindow):
         })
 
     def _on_delete_clicked(self):
-        if self._edit_id is None:
+        if self._running or self._edit_id is None:
             return
 
         answer = QMessageBox.question(
@@ -1626,7 +1668,7 @@ class ObserverUI(QMainWindow):
     def _on_delete_capture_clicked(self):
         item = self.capture_list.currentItem()
 
-        if item is None or self._selected_id is None:
+        if self._running or item is None or self._selected_id is None:
             return
 
         answer = QMessageBox.question(

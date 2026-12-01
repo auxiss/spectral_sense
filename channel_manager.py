@@ -75,7 +75,13 @@ class ChannelManager:
                 writer.writerow(asdict(ch))
 
     def _next_id(self):
-        return max(self.channels, default=-1) + 1
+        used_ids = set(self.channels)
+        used_ids.update(
+            int(path.name)
+            for path in self.samples_root.iterdir()
+            if path.is_dir() and path.name.isdecimal()
+        )
+        return max(used_ids, default=-1) + 1
 
     def _create_samples_dir(self, channel_id):
         rel = Path("samples") / str(channel_id)
@@ -135,8 +141,7 @@ class ChannelManager:
             target.end_freq = end_freq
             self._apply_info(target, name, modulation, protocol, info)
             for other in contained[1:]:
-                self._fill_missing(target, other)
-                del self.channels[other.id]
+                self._merge_channels(target, other)
             changed = asdict(target) != before or len(contained) > 1
             return target, "updated" if changed else None
 
@@ -206,6 +211,96 @@ class ChannelManager:
         if not self._given(target.info):
             target.info = other.info
 
+    def _read_capture_rows(self, csv_path):
+        if not csv_path.exists():
+            return []
+        with open(csv_path, newline="", encoding="utf-8") as f:
+            return list(csv.DictReader(f))
+
+    @staticmethod
+    def _write_capture_rows(csv_path, rows):
+        temp_path = csv_path.with_name(csv_path.name + ".tmp")
+        try:
+            with open(temp_path, "w", newline="", encoding="utf-8") as f:
+                writer = csv.writer(f)
+                writer.writerow(CAPTURE_INFO_HEADER)
+                writer.writerows(
+                    [row.get(column, "") for column in CAPTURE_INFO_HEADER]
+                    for row in rows
+                )
+            temp_path.replace(csv_path)
+        finally:
+            temp_path.unlink(missing_ok=True)
+
+    def _merge_samples(self, target, source):
+        target_folder = self.path / target.samples_dir
+        source_folder = self.path / source.samples_dir
+        if target_folder.resolve() == source_folder.resolve():
+            return
+
+        source_csv = source_folder / "captures.csv"
+        if not source_csv.exists():
+            return
+
+        source_rows = self._read_capture_rows(source_csv)
+        target_csv = target_folder / "captures.csv"
+        target_folder.mkdir(parents=True, exist_ok=True)
+        target_rows = self._read_capture_rows(target_csv)
+        used_names = {
+            row.get("capture_file", "")
+            for row in target_rows
+        }
+        used_names.update(path.name for path in target_folder.iterdir())
+        copied_paths = []
+        next_index = len(target_rows)
+
+        try:
+            for row in source_rows:
+                source_name = row.get("capture_file", "")
+                if not source_name or Path(source_name).name != source_name:
+                    raise ValueError(f"Invalid capture filename: {source_name!r}")
+
+                while True:
+                    capture_name = f"capture_{next_index}.wav"
+                    next_index += 1
+                    if capture_name not in used_names:
+                        break
+
+                source_path = source_folder / source_name
+                target_path = target_folder / capture_name
+                if source_path.is_file():
+                    copied_paths.append(target_path)
+                    shutil.copy2(source_path, target_path)
+
+                merged_row = {
+                    column: row.get(column, "")
+                    for column in CAPTURE_INFO_HEADER
+                }
+                merged_row["capture_file"] = capture_name
+                target_rows.append(merged_row)
+                used_names.add(capture_name)
+
+            self._write_capture_rows(target_csv, target_rows)
+        except Exception:
+            for path in copied_paths:
+                path.unlink(missing_ok=True)
+            raise
+
+    def _merge_channels(self, target, source):
+        self._merge_samples(target, source)
+        self._fill_missing(target, source)
+        del self.channels[source.id]
+        try:
+            self._save()
+        except Exception:
+            self.channels[source.id] = source
+            raise
+
+        source_folder = self.path / source.samples_dir
+        target_folder = self.path / target.samples_dir
+        if source_folder.resolve() != target_folder.resolve():
+            shutil.rmtree(source_folder, ignore_errors=True)
+
     def delete_channel(self, id, remove_samples=False):
         ch = self.channels.pop(id, None)
         if ch is None:
@@ -245,7 +340,7 @@ class ChannelManager:
         If the new range overlaps another channel by at least `merge_overlap`
         of the narrower channel's width, both are treated as the same signal
         and merged. The lower id survives and takes the refined range.
-        Sample folders of merged-away channels stay on disk.
+        Captures from merged-away channels are moved into the survivor's folder.
 
         Returns the surviving channel.
         """
@@ -265,8 +360,7 @@ class ChannelManager:
             if self._overlap_fraction(ch, other) >= merge_overlap:
                 survivor, loser = (ch, other) if ch.id < other.id else (other, ch)
                 survivor.start_freq, survivor.end_freq = start_freq, end_freq
-                self._fill_missing(survivor, loser)
-                del self.channels[loser.id]
+                self._merge_channels(survivor, loser)
                 ch = survivor
 
         self._save()
@@ -352,8 +446,41 @@ class ChannelManager:
     def get_captures(self, channel_id):
         """List of dicts, one per capture, with 'path' added."""
         folder, csv_path = self._captures_csv(channel_id)
-        with open(csv_path, newline="", encoding="utf-8") as f:
-            rows = list(csv.DictReader(f))
+        rows = self._read_capture_rows(csv_path)
         for row in rows:
             row["path"] = folder / row["capture_file"]
         return rows
+
+    def delete_capture(self, channel_id, capture_file):
+        """Delete a capture file and its index row for the specified channel."""
+        folder, csv_path = self._captures_csv(channel_id)
+        if (
+            not capture_file
+            or capture_file in {".", ".."}
+            or Path(capture_file).name != capture_file
+        ):
+            raise ValueError(f"Invalid capture filename: {capture_file!r}")
+
+        rows = self._read_capture_rows(csv_path)
+        capture_index = next(
+            (i for i, row in enumerate(rows)
+             if row.get("capture_file") == capture_file),
+            None,
+        )
+        if capture_index is None:
+            raise KeyError(f"No capture {capture_file!r} for channel {channel_id}")
+
+        capture_path = folder / capture_file
+        deleting_path = capture_path.with_name(capture_path.name + ".deleting")
+        if deleting_path.exists():
+            raise FileExistsError(f"Pending capture deletion exists: {deleting_path}")
+        if capture_path.exists():
+            capture_path.replace(deleting_path)
+        del rows[capture_index]
+        try:
+            self._write_capture_rows(csv_path, rows)
+        except Exception:
+            if deleting_path.exists():
+                deleting_path.replace(capture_path)
+            raise
+        deleting_path.unlink(missing_ok=True)
