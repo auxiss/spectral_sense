@@ -43,3 +43,14 @@ The Observer provides functionality for:
 - Automatic modulation type identification with ML.
 - Text output from decoded transmissions.
 - Map-based visualization of decoded location information.
+
+
+
+## Installation
+- linux:
+    1. clone repo.
+    2. run: "bash linux_install.sh" in the repo folder
+
+- windown:  (not working yet)
+    1. clone repo
+    2. run "win_install.bat" in the repo folder

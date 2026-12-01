@@ -1,13 +1,16 @@
 @echo off
 cd /d "%~dp0"
 
+echo Installing app...
+
+
 where python >nul 2>&1
 if errorlevel 1 goto missing_python
 
 python -m venv venv
 if errorlevel 1 goto failed
 
-venv\Scripts\python.exe -m pip install -r requirements.txt
+venv\Scripts\python.exe -m pip install -r win_requirements.txt
 if errorlevel 1 goto failed
 
 echo @echo off > run.bat
