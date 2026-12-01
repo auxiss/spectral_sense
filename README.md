@@ -51,6 +51,6 @@ The Observer provides functionality for:
     1. clone repo.
     2. run: "bash linux_install.sh" in the repo folder
 
-- windown:  (not working yet)
+- windown:
     1. clone repo
     2. run "win_install.bat" in the repo folder
