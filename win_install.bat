@@ -13,9 +13,13 @@ if errorlevel 1 goto failed
 venv\Scripts\python.exe -m pip install -r win_requirements.txt
 if errorlevel 1 goto failed
 
+
 echo @echo off > run.bat
-echo cd /d "%%~dp0" >> run.bat
+echo cd /d "%~dp0" >> run.bat
+echo set "QT_DEBUG_PLUGINS=1" >> run.bat
+echo set "QT_QPA_PLATFORM_PLUGIN_PATH=%~dp0venv\Lib\site-packages\PyQt5\Qt5\plugins\platforms" >> run.bat
 echo venv\Scripts\python.exe main.py >> run.bat
+
 
 echo.
 echo App installed.
