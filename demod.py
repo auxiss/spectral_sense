@@ -220,13 +220,24 @@ class DemodRouter:
         self.registry = registry
         self.player = player
         self._instances = {}          # (channel id, modulation) -> [demodulator, last call time]
+        self.last_timing_ms = {
+            "create": 0.0,
+            "process": 0.0,
+            "push": 0.0,
+        }
 
     def process(self, iq, sample_rate, channel):
+        timings = {"create": 0.0, "process": 0.0, "push": 0.0}
+        self.last_timing_ms = timings
+
         key = (channel.id, channel.modulation)
         entry = self._instances.get(key)
 
         if entry is None:
-            entry = [self.registry.create_demodulator(channel.modulation), 0.0]
+            started = time.perf_counter()
+            demodulator = self.registry.create_demodulator(channel.modulation)
+            timings["create"] = (time.perf_counter() - started) * 1000.0
+            entry = [demodulator, 0.0]
             self._instances[key] = entry
 
         demodulator = entry[0]
@@ -241,10 +252,14 @@ class DemodRouter:
 
         entry[1] = now
 
+        started = time.perf_counter()
         audio = demodulator.process(iq, sample_rate)
+        timings["process"] = (time.perf_counter() - started) * 1000.0
 
         if audio is not None and len(audio) and self.player is not None:
+            started = time.perf_counter()
             self.player.push(audio)
+            timings["push"] = (time.perf_counter() - started) * 1000.0
 
         return audio
 

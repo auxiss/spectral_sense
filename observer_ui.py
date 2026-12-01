@@ -177,6 +177,7 @@ class ObserverUI(QMainWindow):
         self._observer_stats_fields = {}
         self._observer_stats_log = None
         self._latest_observer_chunk_stat = None
+        self._last_demodulator_creation_ms = None
 
         self._build_ui()
         self._build_menus()
@@ -508,7 +509,11 @@ class ObserverUI(QMainWindow):
                 ("margin", "Budget margin"),
                 ("queue", "Queue depth"),
                 ("activity", "Activity / SNR"),
-                ("stages", "Per-stage time (ms)"),
+                ("demod_create", "Last demodulator creation"),
+                ("demod_process", "Demodulator process"),
+                ("audio_push", "Audio player push"),
+                ("demod_total", "Demod call total"),
+                ("stages", "Other stage times (ms)"),
             ):
                 value = QLabel("Waiting for chunk diagnostics")
                 value.setWordWrap(True)
@@ -546,9 +551,16 @@ class ObserverUI(QMainWindow):
         budget_used = process_ms / budget_ms if budget_ms > 0 else 0.0
         margin_ms = budget_ms - process_ms
         snr = "none" if stat["snr_db"] is None else f'{stat["snr_db"]:.2f}'
+        creation_ms = stat["stages_ms"].get("demodulator_create", 0.0)
+        if creation_ms > 0.0:
+            self._last_demodulator_creation_ms = creation_ms
         stages = "\n".join(
             f"{name}: {elapsed:.3f}"
             for name, elapsed in stat["stages_ms"].items()
+            if name not in {
+                "demodulator_create", "demodulator_process",
+                "audio_player_push", "demod",
+            }
         )
 
         values = {
@@ -571,6 +583,14 @@ class ObserverUI(QMainWindow):
                 f'{"Active" if stat["active"] else "Inactive"}; '
                 f"SNR {snr} dB; measured {stat['measured']}"
             ),
+            "demod_create": (
+                "Not measured yet"
+                if self._last_demodulator_creation_ms is None
+                else f"{self._last_demodulator_creation_ms:.3f} ms"
+            ),
+            "demod_process": f'{stat["stages_ms"].get("demodulator_process", 0.0):.3f} ms',
+            "audio_push": f'{stat["stages_ms"].get("audio_player_push", 0.0):.3f} ms',
+            "demod_total": f'{stat["stages_ms"].get("demod", 0.0):.3f} ms',
             "stages": stages,
         }
         for key, value in values.items():

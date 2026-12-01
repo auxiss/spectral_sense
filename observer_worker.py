@@ -566,6 +566,9 @@ class ObserverWorker(QObject):
                     "features": 0.0,
                     "burst_append": 0.0,
                     "demod": 0.0,
+                    "demodulator_create": 0.0,
+                    "demodulator_process": 0.0,
+                    "audio_player_push": 0.0,
                 }
                 should_end = self._process_chunk(chunk, v, hop)
                 v.chunk_process_ms = (time.perf_counter() - v.chunk_started) * 1000.0
@@ -642,6 +645,9 @@ class ObserverWorker(QObject):
                 v.stage_ms["features"] = 0.0
                 v.stage_ms["burst_append"] = 0.0
                 v.stage_ms["demod"] = 0.0
+                v.stage_ms["demodulator_create"] = 0.0
+                v.stage_ms["demodulator_process"] = 0.0
+                v.stage_ms["audio_player_push"] = 0.0
                 return True                               # quiet channel: next one
             if v.iso is None:
                 self._build_isolator(v)                   # preview so the plots still show the channel
@@ -676,6 +682,10 @@ class ObserverWorker(QObject):
         started = time.perf_counter()
         if active and self.demod_sink is not None and v.ch.id in self._demod_ids:
             self.demod_sink.process(channel_iq, v.iso.output_sample_rate, v.ch)
+            demod_timings = getattr(self.demod_sink, "last_timing_ms", {})
+            v.stage_ms["demodulator_create"] = demod_timings.get("create", 0.0)
+            v.stage_ms["demodulator_process"] = demod_timings.get("process", 0.0)
+            v.stage_ms["audio_player_push"] = demod_timings.get("push", 0.0)
         v.stage_ms["demod"] = (time.perf_counter() - started) * 1000.0
 
         if finished_target:
