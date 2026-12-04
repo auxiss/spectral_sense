@@ -107,8 +107,17 @@ class ObserverApplication(QObject):
         }
 
         self.ui.set_channels(channels, decodable)
+        self._refresh_recording_summaries(channels)
         self.ui.set_modulation_choices(self.registry.names())
         self._refresh_captures()
+
+    def _refresh_recording_summaries(self, channels=None):
+        channels = self.manager.get_channels() if channels is None else channels
+        summaries = {
+            channel.id: self.manager.get_capture_summary(channel.id)
+            for channel in channels
+        }
+        self.ui.set_recording_summaries(summaries, self.target_samples)
 
     def close(self):
         self.demod.close()
@@ -145,14 +154,17 @@ class ObserverApplication(QObject):
             if channel_id not in self.manager.channels:
                 channels = self.manager.get_channels()
                 if not channels:
-                    print("No channels to observe.")
+                    self.ui.show_warning("No channels", "There are no channels to observe.")
                     return
                 channel_id = channels[0].id
                 self.ui.select_channel(channel_id)
                 self._refresh_captures()
 
         elif not record_ids and not demod_ids:
-            print("Auto mode needs at least one channel marked for record or demod.")
+            self.ui.show_warning(
+                "No channels selected",
+                "Auto mode needs at least one channel marked for recording or demodulation.",
+            )
             return
 
         config = {
@@ -198,7 +210,7 @@ class ObserverApplication(QObject):
 
     @pyqtSlot(str)
     def _error(self, message):
-        print(f"Observer error: {message}")
+        self.ui.show_error("Observer error", message)
 
     @pyqtSlot()
     def _cleanup_worker(self):
@@ -233,9 +245,9 @@ class ObserverApplication(QObject):
         if channel_id == self.ui.selected_channel_id():
             self._refresh_captures()
 
-    @pyqtSlot(object)
-    def _progress(self, collected):
-        self.ui.set_progress(collected, self.target_samples)
+    @pyqtSlot(object, object)
+    def _progress(self, collected, capture_counts):
+        self.ui.set_progress(collected, capture_counts, self.target_samples)
 
     # ==================================================================
     # Audio window
@@ -316,7 +328,10 @@ class ObserverApplication(QObject):
     @pyqtSlot(int, object)
     def _channel_edit_saved(self, channel_id, data):
         if self.worker is not None:
-            print("Cannot edit channels while the observer is running.")
+            self.ui.show_warning(
+                "Observer is running",
+                "Channels cannot be edited while the observer is running.",
+            )
             return
 
         try:
@@ -345,14 +360,17 @@ class ObserverApplication(QObject):
             self.registry.add_protocol(modulation, protocol)
 
         except Exception as exc:
-            print(f"Could not save channel: {exc}")
+            self.ui.show_error("Could not save channel", str(exc))
 
         self.refresh_channels()
 
     @pyqtSlot(int)
     def _channel_delete_requested(self, channel_id):
         if self.worker is not None:
-            print("Cannot delete channels while the observer is running.")
+            self.ui.show_warning(
+                "Observer is running",
+                "Channels cannot be deleted while the observer is running.",
+            )
             return
 
         # Recordings stay on disk (ChannelManager default).
@@ -363,7 +381,10 @@ class ObserverApplication(QObject):
     @pyqtSlot(object)
     def _channels_delete_requested(self, channel_ids):
         if self.worker is not None:
-            print("Cannot delete channels while the observer is running.")
+            self.ui.show_warning(
+                "Observer is running",
+                "Channels cannot be deleted while the observer is running.",
+            )
             return
 
         # Several rows selected in the list. Recordings stay on disk.
@@ -409,7 +430,10 @@ class ObserverApplication(QObject):
             iq = (data[:, 0] + 1j * data[:, 1]) if data.ndim == 2 else data.astype(np.complex64)
 
         except Exception as exc:
-            print(f"Could not load {capture_file}: {exc}")
+            self.ui.show_error(
+                "Could not load recording",
+                f"Could not load {capture_file}: {exc}",
+            )
             return
 
         self._disk = SimpleNamespace(
@@ -443,7 +467,10 @@ class ObserverApplication(QObject):
     @pyqtSlot(int, str)
     def _capture_delete_requested(self, channel_id, capture_file):
         if self.worker is not None:
-            print("Cannot delete recordings while the observer is running.")
+            self.ui.show_warning(
+                "Observer is running",
+                "Recordings cannot be deleted while the observer is running.",
+            )
             return
 
         self._disk = None
@@ -452,8 +479,12 @@ class ObserverApplication(QObject):
         try:
             self.manager.delete_capture(channel_id, capture_file)
         except Exception as exc:
-            print(f"Could not delete {capture_file}: {exc}")
+            self.ui.show_error(
+                "Could not delete recording",
+                f"Could not delete {capture_file}: {exc}",
+            )
 
+        self._refresh_recording_summaries()
         self._refresh_captures()
 
     @staticmethod

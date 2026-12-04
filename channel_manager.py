@@ -451,6 +451,13 @@ class ChannelManager:
             row["path"] = folder / row["capture_file"]
         return rows
 
+    def get_capture_summary(self, channel_id):
+        """Return the number of captures and total saved samples for a channel."""
+        _, csv_path = self._captures_csv(channel_id)
+        rows = self._read_capture_rows(csv_path)
+        total_samples = sum(int(float(row["num_samples"])) for row in rows)
+        return len(rows), total_samples
+
     def delete_capture(self, channel_id, capture_file):
         """Delete a capture file and its index row for the specified channel."""
         folder, csv_path = self._captures_csv(channel_id)

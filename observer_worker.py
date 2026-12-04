@@ -23,7 +23,7 @@ bandwidth once when the channel turns active, save them through
 ChannelManager.refine_channel_by_center(), and measure again the next time.
 
 Samples are the unit of collection: in auto mode a channel is finished once
-target_samples have been SAVED during this run (earlier sessions do not count).
+target_samples have been saved across all recordings for that channel.
 
 THREADING: the worker calls the ChannelManager from its own thread while the
 GUI may edit it. Give ChannelManager an RLock (see the note in the reply).
@@ -278,7 +278,7 @@ class ObserverWorker(QObject):
     channels_changed = pyqtSignal()                  # manager changed (refine / merge): reload list
     activity_changed = pyqtSignal(int, bool)         # id, transmitting
     capture_saved = pyqtSignal(int, str)             # id, wav path
-    progress = pyqtSignal(object)                    # {channel_id: samples saved this run}
+    progress = pyqtSignal(object, object)             # total samples and capture count per channel
     observer_stats = pyqtSignal(object)               # chunk diagnostics and burst resets
 
     finished = pyqtSignal()
@@ -318,6 +318,12 @@ class ObserverWorker(QObject):
 
         self.stop_requested = False
         self._collected = {}
+        self._capture_counts = {}
+        for channel_id in self.manager.channels:
+            count, samples = self.manager.get_capture_summary(channel_id)
+            self._capture_counts[channel_id] = count
+            self._collected[channel_id] = samples
+
         self._last_channel = None
         self._t_wide = 0.0
 
@@ -799,10 +805,6 @@ class ObserverWorker(QObject):
             have = self._collected.get(v.ch.id, 0) + v.burst_len
 
             if have >= self.target_samples:
-                excess = have - self.target_samples
-                if excess:
-                    v.burst[-1] = v.burst[-1][: channel_iq.size - excess]
-                    v.burst_len -= excess
                 v.active_len = v.burst_len
                 return True
 
@@ -833,9 +835,10 @@ class ObserverWorker(QObject):
         )
 
         self._collected[v.ch.id] = self._collected.get(v.ch.id, 0) + samples.size
+        self._capture_counts[v.ch.id] = self._capture_counts.get(v.ch.id, 0) + 1
 
         self.capture_saved.emit(v.ch.id, str(path))
-        self.progress.emit(dict(self._collected))
+        self.progress.emit(dict(self._collected), dict(self._capture_counts))
 
     def _refine(self, channel, center, bandwidth):
         """Store the measured values. A merge can change the channel's id."""
@@ -854,6 +857,11 @@ class ObserverWorker(QObject):
             if removed_id in self._collected:
                 self._collected[new_id] = (
                     self._collected.get(new_id, 0) + self._collected.pop(removed_id)
+                )
+            if removed_id in self._capture_counts:
+                self._capture_counts[new_id] = (
+                    self._capture_counts.get(new_id, 0)
+                    + self._capture_counts.pop(removed_id)
                 )
 
             self.channel_ids_merged.emit(removed_id, new_id)

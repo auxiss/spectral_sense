@@ -159,6 +159,7 @@ class ObserverUI(QMainWindow):
         self._record_ids = set()
         self._active_ids = set()
         self._collected = {}
+        self._capture_counts = {}
         self._target = 0
 
         self._selected_id = None
@@ -229,6 +230,12 @@ class ObserverUI(QMainWindow):
 
     def mode(self) -> str:
         return self.mode_combo.currentText().lower()
+
+    def show_warning(self, title: str, message: str):
+        QMessageBox.warning(self, title, message)
+
+    def show_error(self, title: str, message: str):
+        QMessageBox.critical(self, title, message)
 
     # ---------------- channel list ----------------
 
@@ -310,15 +317,35 @@ class ObserverUI(QMainWindow):
             self._active_ids.discard(channel_id)
         self._apply_row_colors()
 
-    def set_progress(self, collected: dict, target: int):
-        """Samples saved this run per channel (auto mode)."""
-        self._collected = dict(collected)
+    def set_recording_summaries(self, summaries: dict, target: int):
+        """Set total recording counts and samples per channel."""
+        self._capture_counts = {
+            channel_id: count
+            for channel_id, (count, _samples) in summaries.items()
+        }
+        self._collected = {
+            channel_id: samples
+            for channel_id, (_count, samples) in summaries.items()
+        }
         self._target = int(target)
+        self._update_channel_row_texts()
 
+    def set_progress(self, collected: dict, capture_counts: dict, target: int):
+        """Update cumulative samples and recording counts per channel."""
+        self._collected = dict(collected)
+        self._capture_counts = dict(capture_counts)
+        self._target = int(target)
+        self._update_channel_row_texts()
+
+    def _update_channel_row_texts(self):
         for row, channel in enumerate(self._shown):
             item = self.channel_table.item(row, 0)
             if item is not None:
                 item.setText(self._row_text(channel))
+                item.setToolTip(
+                    f"{self._capture_counts.get(channel.id, 0)} recordings; "
+                    f"{self._collected.get(channel.id, 0):,} total samples"
+                )
 
     def select_channel(self, channel_id):
         """Select a row programmatically (no signal)."""
@@ -1258,11 +1285,9 @@ class ObserverUI(QMainWindow):
             line += f" / {channel.protocol}"
 
         title = channel.name
-
-        collected = self._collected.get(channel.id)
-        if collected:
-            title += f"   [{collected:,}"
-            title += f" / {self._target:,}]" if self._target else "]"
+        capture_count = self._capture_counts.get(channel.id, 0)
+        collected = self._collected.get(channel.id, 0)
+        title += f"   {capture_count}:[{collected:,}]"
 
         return f"{title}\n{line}"
 
