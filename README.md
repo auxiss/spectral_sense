@@ -1,9 +1,9 @@
 
 
 
-# Sectral Sense
+# Spectral Sense
 
-An SDR application for automatically detecting, identifying and monitoring transmissions across a wide frequency spectrum.
+An SDR application for automatically detecting, identifying (with ML) and monitoring transmissions across a wide frequency spectrum.
 
 ## Overview
 
@@ -30,7 +30,7 @@ The Observer takes the channels discovered by the Scanner and turns them into a 
 The Observer provides functionality for:
 
 - **Automatic channel hopping and activity detection** — select multiple channels and automatically switch to whichever is currently transmitting.
-- **Recording** — capture short recordings of active transmissions for modulation type identification by the user
+- **Recording** — capture short recordings of active transmissions for modulation type identification by the ml classifier or user
 - **Demodulation** — demodulate transmissions using a selected modulation type.
 - **Audio playback** — listen to demodulated transmissions.
 
@@ -40,9 +40,9 @@ The Observer provides functionality for:
 
 ### Planned Features
 
-- Automatic modulation type identification with ML.
 - Text output from decoded transmissions.
 - Map-based visualization of decoded location information.
+- dual sdr support (to run scanner and observer at the same time)
 
 
 

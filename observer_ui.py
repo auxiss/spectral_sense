@@ -124,6 +124,7 @@ class ObserverUI(QMainWindow):
     mode_changed = pyqtSignal(str)                 # "manual" / "auto"
     start_requested = pyqtSignal()
     stop_requested = pyqtSignal()
+    sort_requested = pyqtSignal()
 
     target_samples_changed = pyqtSignal(int)
     gain_changed = pyqtSignal(int)
@@ -168,6 +169,7 @@ class ObserverUI(QMainWindow):
 
         self._live = True
         self._running = False
+        self._sorting = False
         self._x_range = None
 
         self._loading = False             # edit area is being filled by the program
@@ -225,6 +227,11 @@ class ObserverUI(QMainWindow):
         self._running = bool(active)
         self._update_enabled()
 
+    def set_sorting(self, active: bool):
+        self._sorting = bool(active)
+        self.sort_button.setText("Sorting..." if self._sorting else "Sort")
+        self._update_enabled()
+
     def source(self) -> str:
         return "live" if self._live else "disk"
 
@@ -233,6 +240,9 @@ class ObserverUI(QMainWindow):
 
     def show_warning(self, title: str, message: str):
         QMessageBox.warning(self, title, message)
+
+    def show_information(self, title: str, message: str):
+        QMessageBox.information(self, title, message)
 
     def show_error(self, title: str, message: str):
         QMessageBox.critical(self, title, message)
@@ -1001,12 +1011,18 @@ class ObserverUI(QMainWindow):
         header = QHBoxLayout()
         self.select_all_demod_checkbox = QCheckBox("Select all demod")
         self.select_all_record_checkbox = QCheckBox("Select all record")
+        self.sort_button = QPushButton("Sort")
+        self.sort_button.setObjectName("sortButton")
+        self.sort_button.setToolTip(
+            "Classify unknown channels using their saved recordings"
+        )
         self.filter_count_label = QLabel("")
         self.delete_selected_button = QPushButton("Delete selected")
         self.delete_selected_button.setEnabled(False)
 
         header.addWidget(self.select_all_demod_checkbox)
         header.addWidget(self.select_all_record_checkbox)
+        header.addWidget(self.sort_button)
         header.addStretch()
         header.addWidget(self.filter_count_label)
         header.addWidget(self.delete_selected_button)
@@ -1121,6 +1137,11 @@ class ObserverUI(QMainWindow):
                 color: #FFFFFF;
             }}
 
+            QPushButton#sortButton {{
+                background-color: #F57C00;
+                color: #FFFFFF;
+            }}
+
             QPushButton#startButton:disabled {{
                 background-color: #145214;
                 color: #9A9A9A;
@@ -1172,6 +1193,7 @@ class ObserverUI(QMainWindow):
 
         self.start_button.clicked.connect(self._on_start_clicked)
         self.stop_button.clicked.connect(self.stop_requested.emit)
+        self.sort_button.clicked.connect(self.sort_requested.emit)
 
         self.target_spin.valueChanged.connect(self._on_target_changed)
         self.gain_slider.valueChanged.connect(self._on_gain_changed)
@@ -1214,18 +1236,19 @@ class ObserverUI(QMainWindow):
         self.mode_combo.setEnabled(not (live and running))
         self.target_spin.setEnabled(live and auto and not running)
 
-        self.start_button.setEnabled(not running)
+        self.start_button.setEnabled(not running and not self._sorting)
+        self.sort_button.setEnabled(not running and not self._sorting)
         self.stop_button.setEnabled(running)            # Stop is always available while running
 
         self.gain_slider.setEnabled(live and not locked)
         self.threshold_spin.setEnabled(live and not locked)
 
-        self.edit_group.setEnabled(not locked)
-        self.captures_group.setEnabled(not locked)
-        self.channels_group.setEnabled(not locked)
-        self.save_button.setEnabled(not running)
-        self.delete_button.setEnabled(not running)
-        self.delete_capture_button.setEnabled(not running)
+        self.edit_group.setEnabled(not locked and not self._sorting)
+        self.captures_group.setEnabled(not locked and not self._sorting)
+        self.channels_group.setEnabled(not locked and not self._sorting)
+        self.save_button.setEnabled(not running and not self._sorting)
+        self.delete_button.setEnabled(not running and not self._sorting)
+        self.delete_capture_button.setEnabled(not running and not self._sorting)
         self._update_delete_button()
 
     def _apply_source_visuals(self):

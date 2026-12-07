@@ -24,6 +24,27 @@ from demod import DemodRouter
 from observer_worker import ObserverWorker
 
 
+class _ClassificationThread(QThread):
+    def __init__(self, manager, parent=None):
+        super().__init__(parent)
+        self.manager = manager
+        self.results = {}
+        self.skipped = 0
+        self.issues = []
+        self.failure = None
+
+    def run(self):
+        try:
+            from observer_reclassification import classify_unknown_channels
+
+            self.results, self.skipped, self.issues = classify_unknown_channels(
+                self.manager,
+                is_cancelled=self.isInterruptionRequested,
+            )
+        except Exception as exc:
+            self.failure = str(exc) or repr(exc)
+
+
 class ObserverApplication(QObject):
     def __init__(self, ui, manager, registry):
         super().__init__()
@@ -47,6 +68,7 @@ class ObserverApplication(QObject):
 
         self.thread = None
         self.worker = None
+        self.classification_thread = None
         self._disk = None                  # loaded recording
 
         # ------------------------------------------------------------
@@ -56,6 +78,7 @@ class ObserverApplication(QObject):
         ui.mode_changed.connect(self._mode_changed)
         ui.start_requested.connect(self.start)
         ui.stop_requested.connect(self.stop)
+        ui.sort_requested.connect(self._sort_unknown_channels)
 
         ui.target_samples_changed.connect(self._target_changed)
         ui.gain_changed.connect(self._gain_changed)
@@ -95,7 +118,7 @@ class ObserverApplication(QObject):
     # ==================================================================
 
     def is_running(self) -> bool:
-        return self.worker is not None
+        return self.worker is not None or self.classification_thread is not None
 
     def refresh_channels(self):
         """Reload the channel list from the manager (also called when the mode is switched to)."""
@@ -125,6 +148,11 @@ class ObserverApplication(QObject):
         if self.audio_window is not None:
             self.audio_window.close()
 
+        if self.classification_thread is not None:
+            self.classification_thread.requestInterruption()
+            self.classification_thread.wait()
+            self.classification_thread = None
+
         if self.worker is not None:
             self.worker.request_stop()
 
@@ -143,7 +171,7 @@ class ObserverApplication(QObject):
 
     @pyqtSlot()
     def start(self):
-        if self.worker is not None or self.source != "live":
+        if self.worker is not None or self.classification_thread is not None or self.source != "live":
             return
 
         record_ids = self.ui.record_ids()
@@ -248,6 +276,59 @@ class ObserverApplication(QObject):
     @pyqtSlot(object, object)
     def _progress(self, collected, capture_counts):
         self.ui.set_progress(collected, capture_counts, self.target_samples)
+
+    @pyqtSlot()
+    def _sort_unknown_channels(self):
+        if self.worker is not None or self.classification_thread is not None:
+            return
+
+        self.ui.set_sorting(True)
+        self.classification_thread = _ClassificationThread(self.manager, self)
+        self.classification_thread.finished.connect(self._classification_finished)
+        self.classification_thread.finished.connect(
+            self.classification_thread.deleteLater
+        )
+        self.classification_thread.start()
+
+    @pyqtSlot()
+    def _classification_finished(self):
+        thread = self.classification_thread
+        self.classification_thread = None
+        self.ui.set_sorting(False)
+
+        if thread is None:
+            return
+        if thread.failure is not None:
+            self.ui.show_error("Sort failed", thread.failure)
+            return
+
+        issues = list(thread.issues)
+        updated = 0
+        for channel_id, modulation in thread.results.items():
+            channel = self.manager.channels.get(channel_id)
+            if channel is None or channel.modulation.strip().lower() != "unknown":
+                continue
+
+            try:
+                self.manager.edit_channel(channel_id, modulation=modulation)
+            except Exception as exc:
+                issues.append(f"Channel {channel_id}: could not save label: {exc}")
+                continue
+
+            updated += 1
+            try:
+                self.registry.add_modulation(modulation)
+            except Exception as exc:
+                issues.append(f"Could not add modulation {modulation!r} to the registry: {exc}")
+
+        self.refresh_channels()
+        message = (
+            f"Updated {updated} channel(s). "
+            f"{thread.skipped} unknown channel(s) had insufficient readable samples."
+        )
+        if issues:
+            message += "\n\nIssues:\n" + "\n".join(issues)
+        self.ui.show_information("Sort complete", message)
 
     # ==================================================================
     # Audio window
