@@ -1,0 +1,1 @@
+"""Spectral Sense application package."""

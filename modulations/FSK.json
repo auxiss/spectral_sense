@@ -2,5 +2,7 @@
   "name": "FSK",
   "demodulator": null,
   "digital": true,
-  "protocols": []
+  "protocols": [
+    "4FSK"
+  ]
 }

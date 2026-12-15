@@ -1,0 +1,8 @@
+{
+  "name": "CSS",
+  "demodulator": null,
+  "digital": true,
+  "protocols": [
+    "LoRa"
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "QAM",
+  "demodulator": null,
+  "digital": true,
+  "protocols": []
+}

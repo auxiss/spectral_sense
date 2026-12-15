@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spectral Sense</title>
+<link rel="stylesheet" href="/static/style.css?v=4">
+</head>
+<body>
+<header>
+  <b class="brand">Spectral Sense</b>
+  <nav>
+    <button id="tab-scanner" aria-pressed="true">Scanner</button>
+    <button id="tab-observer" aria-pressed="false">Observer</button>
+  </nav>
+  <span id="msg"></span>
+  <span class="sp"></span>
+</header>
+
+<main id="view-scanner" class="view">
+  <div class="plots">
+    <div class="spectrum-wrap grow2">
+      <canvas id="sc-spec"></canvas>
+      <span id="beacon-count" class="beacon-badge">Beacons: 0</span>
+    </div>
+    <canvas id="sc-wf" class="grow3"></canvas>
+    <div id="hover" class="dim">Frequency: --  Power: --</div>
+  </div>
+  <div class="side">
+    <div class="box">
+      <h2>Controls</h2>
+      <button id="sc-start" class="go">Start</button>
+      <button id="sc-stop" class="stop">Stop</button>
+      <button id="sc-once">Single shot</button>
+    </div>
+    <div class="box"><h2>Current frequency</h2><div id="cf" class="big">--</div></div>
+    <div class="box">
+      <h2>Frequency</h2>
+      <label>Range<select id="sc-preset" class="cfg"><option value="">Custom</option></select></label>
+      <label>Start<span data-hz="sc-f0"></span></label>
+      <label>Stop<span data-hz="sc-f1"></span></label>
+    </div>
+    <div class="box">
+      <h2>Settings</h2>
+      <label>Gain<span class="rng"><input id="sc-gain" class="cfg" type="range" min="0" max="100"><output id="sc-gain-v"></output></span></label>
+      <label>Sample rate<span data-hz="sc-sr"></span></label>
+      <label>Smoothness<input id="sc-sm" class="cfg" type="number" min="0"></label>
+      <label>Threshold offset (dB)<input id="sc-th" class="cfg" type="number" step="0.5"></label>
+      <label class="chk"><input id="sc-dyn" class="cfg" type="checkbox">Dynamic threshold</label>
+      <label>Beacon BW<span data-hz="sc-bb"></span></label>
+    </div>
+  </div>
+</main>
+
+<main id="view-observer" class="view" hidden>
+  <div class="plots">
+    <canvas id="ob-wide" class="wide"></canvas>
+    <div class="channel-plots">
+      <div class="feature-plot">
+        <canvas id="ob-spec" class="grow2"></canvas>
+        <div id="feature-overlay" class="box feats" hidden>
+          <h2>Features</h2>
+          <dl><dt>Gain</dt><dd id="f-gain">--</dd><dt>SNR</dt><dd id="f-snr">--</dd>
+          <dt>Bandwidth</dt><dd id="f-bw">--</dd><dt>Sample rate</dt><dd id="f-rate">--</dd></dl>
+        </div>
+      </div>
+      <canvas id="ob-wf" class="grow3"></canvas>
+    </div>
+    <div id="disk-bar" class="diskbar" hidden>
+      <input id="disk" type="range" min="0" max="0" value="0"><span id="disk-pos" class="dim"></span>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="box">
+      <h2>Controls</h2>
+      <div class="two">
+        <label>Mode<select id="ob-mode" class="ocfg"><option value="manual">Manual</option><option value="auto">Auto</option></select></label>
+        <label>Target samples<input id="ob-target" class="ocfg" type="number" min="1024" step="65536"></label>
+      </div>
+      <label>Gain<span class="rng"><input id="ob-gain" class="gcfg" type="range" min="0" max="100"><output id="ob-gain-v"></output></span></label>
+      <label>Threshold (dB)<input id="ob-th" class="gcfg" type="number" step="0.5" min="0" max="60"></label>
+      <div class="btns"><button id="ob-start" class="go">Start</button><button id="ob-stop" class="stop">Stop</button><button id="ob-audio">Enable audio</button></div>
+    </div>
+
+    <details class="box">
+      <summary><h2>Channel</h2></summary>
+      <label>Name<input id="e-name" class="oedit"></label>
+      <label>Center<span data-hz="e-c"></span></label>
+      <label>Bandwidth<span data-hz="e-b"></span></label>
+      <div class="two">
+        <label>Modulation<input id="e-mod" class="oedit" list="mods"></label>
+        <label>Protocol<input id="e-pro" class="oedit" list="pros"></label>
+      </div>
+      <label>Info<input id="e-info" class="oedit"></label>
+      <datalist id="mods"></datalist><datalist id="pros"></datalist>
+      <div class="btns"><button id="e-save" class="oedit">Save</button><button id="e-del" class="oedit stop">Delete channel</button></div>
+    </details>
+
+    <details class="box">
+      <summary><h2>Recordings</h2></summary>
+      <ul id="caps" class="list short"></ul>
+      <button id="cap-del" class="oedit">Delete recording</button>
+    </details>
+
+    <details class="box">
+      <summary><h2>Channels <small id="ch-count"></small></h2></summary>
+      <input id="ch-filter" placeholder="Search name, info, modulation, protocol">
+      <div class="btns">
+        <button id="all-dem" type="button" aria-pressed="false">All demod</button>
+        <button id="all-rec" type="button" aria-pressed="false">All record</button>
+        <button id="ob-sort" class="warn">Sort</button>
+      </div>
+      <div id="channels" class="list tall"></div>
+    </details>
+  </div>
+</main>
+<script src="/static/app.js?v=3"></script>
+</body>
+</html>

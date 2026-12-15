@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "spectral-sense"
+version = "1.0.0"
+description = "RTL-SDR scanner and observer with desktop and web front ends"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.14",
+    "pyrtlsdr>=0.3.0",
+    "sounddevice>=0.5.0",
+    "torch>=2.0",
+]
+
+[project.optional-dependencies]
+desktop = [
+    "PyQt5>=5.15.11",
+    "pyqtgraph>=0.14.0",
+]
+web = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+]
+
+[project.scripts]
+spectral-sense-desktop = "spectral_sense.desktop_frontend.main:main"
+spectral-sense-web = "spectral_sense.web_frontend.__main__:main"
+
+[tool.setuptools]
+include-package-data = true
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["spectral_sense*", "classifier*", "modulations*"]
+exclude = ["tests*", "venv*"]
+
+[tool.setuptools.package-data]
+"spectral_sense.core.classifier" = ["baseline.pt"]
+"spectral_sense.core" = ["known_ranges.csv"]
+"spectral_sense.web_frontend" = ["static/*.html", "static/*.js", "static/*.css"]
+modulations = ["*.json"]

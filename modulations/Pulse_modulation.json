@@ -1,0 +1,8 @@
+{
+  "name": "Pulse modulation",
+  "demodulator": null,
+  "digital": true,
+  "protocols": [
+    "ADS-B"
+  ]
+}

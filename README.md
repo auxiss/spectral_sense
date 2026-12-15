@@ -30,7 +30,7 @@ The Observer takes the channels discovered by the Scanner and turns them into a 
 The Observer provides functionality for:
 
 - **Automatic channel hopping and activity detection** — select multiple channels and automatically switch to whichever is currently transmitting.
-- **Recording** — capture short recordings of active transmissions for modulation type identification by the ml classifier or user
+- **Recording** — capture short recordings of active transmissions for modulation type identification by the ML classifier or user
 - **Demodulation** — demodulate transmissions using a selected modulation type.
 - **Audio playback** — listen to demodulated transmissions.
 
@@ -42,7 +42,7 @@ The Observer provides functionality for:
 
 - Text output from decoded transmissions.
 - Map-based visualization of decoded location information.
-- dual sdr support (to run scanner and observer at the same time)
+- dual SDR support (to run scanner and observer at the same time)
 
 
 
@@ -51,6 +51,20 @@ The Observer provides functionality for:
     1. clone repo.
     2. run: "bash linux_install.sh" in the repo folder
 
-- windown:
+- windows:
     1. clone repo
     2. run "win_install.bat" in the repo folder
+
+The installers ask whether to install the desktop front end, the web front
+end, or both. Launch the generated `run.sh` (Linux) or `run.bat` (Windows);
+when both are installed, choose which one to run. The two front ends share
+the RTL-SDR and cannot control it simultaneously.
+
+The Python package also provides `spectral-sense-desktop` and
+`spectral-sense-web` entry points. Install the matching optional dependencies
+with `pip install .[desktop]` or `pip install .[web]` (or install both extras).
+The web server listens on `127.0.0.1:8000` by default; pass `--host` and
+`--port` to `spectral-sense-web` to change that.
+The web app is intended for one user at a time and has no login or access
+control. Binding it to `0.0.0.0` makes its controls available to any client
+that can reach the server, so only do this on a trusted network.
