@@ -59,6 +59,9 @@ The installers ask whether to install the desktop front end, the web front
 end, or both. Launch the generated `run.sh` (Linux) or `run.bat` (Windows);
 when both are installed, choose which one to run. The two front ends share
 the RTL-SDR and cannot control it simultaneously.
+The installers detect NVIDIA hardware and install CPU-only PyTorch when no
+NVIDIA GPU is present, avoiding CUDA and NVIDIA runtime packages on those
+systems.
 
 The Python package also provides `spectral-sense-desktop` and
 `spectral-sense-web` entry points. Install the matching optional dependencies

@@ -37,6 +37,18 @@ if errorlevel 1 goto missing_python
 python -m venv venv
 if errorlevel 1 goto failed
 
+echo Checking for NVIDIA hardware...
+powershell -NoProfile -Command "try { if (Get-CimInstance Win32_VideoController -ErrorAction Stop | Where-Object { $_.PNPDeviceID -match 'VEN_10DE' }) { exit 0 } } catch {}; exit 1"
+if errorlevel 1 goto install_cpu_torch
+echo NVIDIA hardware detected; installing the standard PyTorch package.
+goto install_project
+
+:install_cpu_torch
+echo No NVIDIA hardware detected; installing CPU-only PyTorch.
+venv\Scripts\python.exe -m pip install --index-url https://download.pytorch.org/whl/cpu --upgrade --force-reinstall "torch>=2.0"
+if errorlevel 1 goto failed
+
+:install_project
 venv\Scripts\python.exe -m pip install ".[%INSTALL_EXTRA%]"
 if errorlevel 1 goto failed
 
