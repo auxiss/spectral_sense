@@ -23,7 +23,7 @@ button[aria-pressed=true]{background:#0e3a42;border-color:var(--cy);color:#fff}
 #view-scanner{grid-template-columns:minmax(0,2fr) minmax(280px,1fr)}
 #view-observer{grid-template-columns:minmax(0,3fr) minmax(280px,1fr)}
 .plots{display:flex;flex-direction:column;gap:6px;min-height:0;min-width:0}
-canvas{width:100%;display:block;border:1px solid var(--ln);min-height:0}
+canvas{width:100%;display:block;border:1px solid var(--ln);min-height:0;touch-action:none;cursor:crosshair}
 .grow2{flex:2}.grow3{flex:3}
 .spectrum-wrap{position:relative;min-height:0}
 .spectrum-wrap canvas{height:100%}
@@ -47,6 +47,15 @@ label{display:flex;flex-direction:column;gap:2px;color:var(--dm);font-size:12px}
 label input:not([type=checkbox]),label select{color:var(--tx)}
 label.chk{flex-direction:row;align-items:center;gap:6px;color:var(--tx)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.channel-search{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.channel-search>input{grid-column:1/-1}
+.channel-search label{min-width:0}
+.channel-search .btns{grid-column:1/-1}
+.filter-range{display:grid;gap:6px}
+.filter-range fieldset{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 62px;gap:5px;align-items:center;margin:0;padding:5px;border:1px solid var(--ln)}
+.filter-range legend{padding:0 4px;color:var(--dm)}
+.filter-range span{color:var(--dm);text-align:center}
+.custom-value{margin-top:3px}
 .hz{display:grid;grid-template-columns:1fr 62px;gap:4px}
 .rng{display:grid;grid-template-columns:1fr 38px;align-items:center;gap:6px;color:var(--tx)}
 .btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}

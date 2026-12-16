@@ -24,6 +24,15 @@ class FakeDevice:
 
 
 class CoreFoundationTests(unittest.TestCase):
+    def test_default_scanner_and_observer_settings(self):
+        scanner = ScannerConfig()
+        observer = ObserverConfig()
+
+        self.assertEqual(scanner.smoothing, 10)
+        self.assertEqual(scanner.gain, 40)
+        self.assertEqual(observer.gain, 60)
+        self.assertEqual(observer.target_samples, 16384)
+
     def test_modulation_registry_categories_and_case_insensitive_names(self):
         with tempfile.TemporaryDirectory() as folder:
             registry = ModulationRegistry(folder)

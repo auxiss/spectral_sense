@@ -15,6 +15,9 @@ case "$choice" in
     *) echo "Invalid selection."; exit 1 ;;
 esac
 
+sudo apt update
+sudo apt install -y librtlsdr0 rtl-sdr
+
 python3 -m venv venv
 ./venv/bin/python -m pip install --upgrade pip
 

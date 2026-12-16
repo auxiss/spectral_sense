@@ -799,9 +799,9 @@ class ScannerUI(QMainWindow):
 
         self.gain_slider = QSlider(Qt.Horizontal)
         self.gain_slider.setRange(0, 100)
-        self.gain_slider.setValue(50)
+        self.gain_slider.setValue(40)
 
-        self.gain_value_label = QLabel("50%")
+        self.gain_value_label = QLabel("40%")
 
         gain_widget = QWidget()
         gain_layout = QHBoxLayout(gain_widget)

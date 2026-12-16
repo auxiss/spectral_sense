@@ -94,10 +94,10 @@ WIDEBAND_SAMPLES = 16384
 @dataclass(frozen=True)
 class ObserverConfig:
     sample_rate: float = 2.4e6
-    gain: float = 20
+    gain: float = 60
     threshold_db: float = 6.0
     mode: str = "manual"
-    target_samples: int = 0
+    target_samples: int = 16384
     channel_id: int | None = None
     record_ids: frozenset[int] = frozenset()
     demod_ids: frozenset[int] = frozenset()
@@ -107,10 +107,10 @@ class ObserverConfig:
     def from_mapping(cls, values: dict) -> ObserverConfig:
         return cls(
             sample_rate=float(values["sample_rate"]),
-            gain=float(values.get("gain", 20)),
+            gain=float(values.get("gain", 60)),
             threshold_db=float(values.get("threshold_db", 6.0)),
             mode=values.get("mode", "manual"),
-            target_samples=int(values.get("target_samples", 0)),
+            target_samples=int(values.get("target_samples", 16384)),
             channel_id=values.get("channel_id"),
             record_ids=frozenset(values.get("record_ids", ())),
             demod_ids=frozenset(values.get("demod_ids", ())),

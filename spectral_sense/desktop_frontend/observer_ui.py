@@ -843,14 +843,14 @@ class ObserverUI(QMainWindow):
 
         self.target_spin = QSpinBox()
         self.target_spin.setRange(1024, 2_000_000_000)
-        self.target_spin.setSingleStep(65536)
-        self.target_spin.setValue(1_000_000)
+        self.target_spin.setSingleStep(16384)
+        self.target_spin.setValue(16384)
         self.target_spin.setSuffix(" samples")
 
         self.gain_slider = QSlider(Qt.Horizontal)
         self.gain_slider.setRange(0, 100)
-        self.gain_slider.setValue(20)
-        self.gain_value_label = QLabel("20%")
+        self.gain_slider.setValue(60)
+        self.gain_value_label = QLabel("60%")
 
         self.threshold_spin = QDoubleSpinBox()
         self.threshold_spin.setRange(0.0, 60.0)

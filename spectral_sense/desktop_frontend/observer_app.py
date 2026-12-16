@@ -85,9 +85,9 @@ class ObserverApplication(QObject):
         # Configuration (source of truth; the SDR only exists while running)
         # ------------------------------------------------------------
         self.sample_rate = 2.4e6
-        self.gain = 20
+        self.gain = 60
         self.threshold_db = 6.0
-        self.target_samples = 1_000_000
+        self.target_samples = 16384
         self.mode = "manual"
         self.source = "live"
 

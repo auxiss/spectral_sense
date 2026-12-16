@@ -21,8 +21,8 @@ class ScannerApplication(QObject):
         self.sample_rate = 2.4e6
         self.min_freq = 140e6
         self.max_freq = 165e6
-        self.smothnes = 100
-        self.gain = 20
+        self.smothnes = 10
+        self.gain = 40
         self.threshold = 6
         self.beacon_bandwidth = 100e3
         self.dynamic_thershold = True

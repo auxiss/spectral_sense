@@ -16,9 +16,9 @@ from .events import EventBus
 class ScannerConfig:
     start_frequency: float = 140e6
     stop_frequency: float = 165e6
-    gain: float = 20
+    gain: float = 40
     sample_rate: float = 2.4e6
-    smoothing: int = 100
+    smoothing: int = 10
     threshold_offset: float = 6.0
     dynamic_threshold: bool = True
     beacon_bandwidth: float = 100e3
